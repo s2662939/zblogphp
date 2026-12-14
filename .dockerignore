@@ -1,0 +1,8 @@
+# 构建上下文只发 Dockerfile 所需内容，避免把整站副本与数据打进镜像
+.git
+.github
+.env
+.env.*
+AGENTS.md
+compose.yml
+Z-BlogPHP

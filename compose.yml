@@ -1,0 +1,27 @@
+# TS12 · PHP 网站容器
+# 网络：bridge（群晖/飞牛通用），数据库连群晖外部 MariaDB。
+# 双层挂载：先挂整站，再用第二条挂载覆盖 zb_users/upload（Docker 原生支持，顺序无关）。
+# 镜像由 GitHub Actions 构建推到 GHCR，这里直接拉取；本地想自己构建见文件末尾注释。
+services:
+  php-web:
+    image: ${GHCR_IMAGE:-ghcr.io/s2662939/zblogphp:8.1}
+    container_name: ts12-php-web
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      # ① 整站根目录（含 c_option.php 等全部文件）
+      - ${SITE_DIR:-/volume1/web/www.bylz.vip}:/var/www/html
+      # ② 把 upload 重新指向独立目录：内层挂载覆盖①中同路径，两处内容互不影响
+      - ${UPLOAD_DIR:-/volume1/docker/php-web/uploads}:/var/www/html/zb_users/upload
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# 本地自行构建时：把上面 image 一行注释掉，放开下面两行，再 `docker compose build`
+#  build: .
+#  image: ts12-php-web:8.1
