@@ -17,4 +17,8 @@ if [ -d /var/www/html/zb_users ]; then
 fi
 
 # php 官方镜像的 docker-php-entrypoint 会处理 apache2-foreground。
+# 无参数时兜底启动 Apache，避免 compose 未传 CMD 导致容器空转退出。
+if [ "$#" -eq 0 ]; then
+    set -- apache2-foreground
+fi
 exec docker-php-entrypoint "$@"

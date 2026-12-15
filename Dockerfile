@@ -51,5 +51,6 @@ RUN printf '%s\n' \
 COPY ts12-entrypoint.sh /usr/local/bin/ts12-entrypoint.sh
 RUN chmod +x /usr/local/bin/ts12-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/ts12-entrypoint.sh"]
+CMD ["apache2-foreground"]
 
 EXPOSE 80
