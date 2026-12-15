@@ -57,6 +57,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          gh api --method PATCH \
-            "/users/$OWNER/packages/container/zblogphp" \
-            -f visibility=public
+          for ep in "/users/$OWNER/packages/container/zblogphp" "/user/packages/container/zblogphp" "/orgs/$OWNER/packages/container/zblogphp"; do
+            echo ">>> PATCH $ep"
+            if gh api --method PATCH "$ep" -f visibility=public 2>&1; then
+              echo ">>> SUCCESS: $ep"
+              exit 0
+            else
+              echo ">>> failed: $ep"
+            fi
+          done
+          echo ">>> all endpoints failed; package visibility unchanged"
