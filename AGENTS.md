@@ -20,6 +20,23 @@
 ## 关键约定
 
 - **挂载目标路径必须唯一（铁律）**：同一容器内两条 volumes 的**容器内目标路径不能相同** —— Docker 是后者覆盖前者（不报错）。典型事故：`- "…/Css:/var/www/html"` 把整站顶掉 → 容器里 web 根变成 CSS 目录 → 无 index 文件 → Apache 403 Forbidden（上游 `docker-php.conf` 带 `Options -Indexes`）。共享资源一律挂子路径（如 `:/var/www/html/Css`）。定位：`docker exec <容器> ls -la /var/www/html`。
+## 飞牛部署实况
+
+- 飞牛 fnOS：`172.18.8.250`，Web 面板 `5666`，SSH `22`，用户 `samge_ts`（Administrators 组）。
+- `docker` 命令要 `sudo`，且**密码管道只作用于管道右边那一条命令** → 必须写成
+  `echo '<pw>' | sudo -S bash -c "cd '<目录>' && docker compose up -d"`，直接 `sudo -S cd X && docker compose` 会静默不执行。
+- 站点实际落在 `/vol1/@team/【とDockerと】/T00-SamGe/`：`T01-Home`(8061) / `T02-Icons`(8062) / `T03-Photos`(8063) / `T04-Novel`(8064) / `T05-Game`(8065) / `T00-Common`（共享资源）。实际编排文件是该目录下的 `docker-compose.yml`（端口用 8061–8066，与仓库模板的 8081–8086 不同）。
+- 共享资源库：`T00-Common/static/` → 各站挂到 `/var/www/html/static`，页面用 `/static/...` 绝对路径引用。**字体必须与引用它的 CSS 同目录**（CSS 里是 `url("ByLz.Vip.woff2")` 这类相对引用）。
+- 三个静态站：T01-Home（相对引用改 `/static/`）、T02-Icons（原 `/Html/...` 绝对引用改 `/static/`）、T05-Game（自带头像/css/js/yxmb 等站级资源，只把 `ByLz/` 抽到共享库）。
+- `T03-Photos` / `T04-Novel` 是 Z-BlogPHP 站，`c_option.php` 仍是安装向导默认值（`localhost` / `root`）→ **尚未装完**，且两站库未分离（一站一库未落实）。
+- 备份统一放 `T00-SamGe/_backup/<日期>/`，不要留在站点目录里（会被当资源访问）。
+
+## 飞牛上的操作坑
+
+- 飞牛上的 compose 是 **CRLF** 换行 → `sed` 正则不要用 `$` 锚点（`sed -i '/pattern/d'` 不带锚点才匹配得到）。
+- 通过 paramiko 远程执行时，`curl -w '%{http_code}'` 里的 `%` 要写成 `%%{http_code}`，否则被上层格式化吞掉。
+- 校验容器里 web 根的真实内容用 `docker exec <容器> ls -la /var/www/html`——挂载覆盖问题在这里一眼可见。
+
 - **双层挂载**：`volumes` 第一条挂整站到 `/var/www/html`，第二条把独立目录挂到 `/var/www/html/zb_users/upload`。Docker 按最长路径优先挂载，与书写顺序无关；内层内容遮蔽外层同路径。
 - **upload 历史文件**：内层挂载生效后，原整站里 `zb_users/upload` 的内容会被遮蔽。首次启动前必须把历史文件复制到 `UPLOAD_DIR`，否则附件 404。
 - **数据库连接**：镜像内无数据库。容器走 bridge，站点 `c_option.php` 的 `ZC_MYSQL_SERVER` 必须填群晖 IP `172.18.8.248`（不能用 `localhost` / `host.docker.internal`，飞牛上后者指向飞牛自身）。
