@@ -62,6 +62,11 @@ services:
   T02-Icons:
     <<: *php-web
     container_name: T02-Icons
+    # 纯静态站：允许列目录。web 根下没有 index.html 时 Apache 会回 403 Forbidden，
+    # 开了这个开关就列目录（能一眼看出 index.html 到底在哪一层）。
+    environment:
+      - TZ=Asia/Shanghai
+      - TS12_INDEXES=on
     volumes:
       - "/vol1/@team/【とDockerと】/T00-SamGe/T02-Icons/Z-BlogPHP:/var/www/html"
       - "/vol1/@team/【とDockerと】/T00-SamGe/T02-Icons/upload:/var/www/html/zb_users/upload"
@@ -134,6 +139,11 @@ services:
 #     - "${T01_HOME_UPLOAD_DIR}:/var/www/html/zb_users/upload"
 #   ports:
 #     - "${T01_HOME_WEB_PORT}:80"
+#
+# 纯静态站补一条环境变量（index.html 必须放在 web 根，否则 Apache 回 403 Forbidden）：
+#   environment:
+#     - TZ=Asia/Shanghai
+#     - TS12_INDEXES=on
 # 并在同目录放 .env 填对应变量（公共段与 service 结构不变）。
 #
 # 不写 networks：走默认 bridge，容器访问群晖 MariaDB 用 172.18.8.248（容器内

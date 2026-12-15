@@ -23,6 +23,19 @@ if [ -d /var/www/html/zb_users ]; then
     chmod -R a+rwX /var/www/html/zb_users 2>/dev/null || true
 fi
 
+# 可选开关：TS12_INDEXES=on
+#   上游 php:apache 自带 Options -Indexes（禁目录列表）→ 目录里没有 index.html/index.php 时
+#   Apache 直接回 403 Forbidden，而不是列出目录。纯静态站若把 index.html 放在子目录里，
+#   访问根路径就会撞上这个 403。开这个开关即改为列出目录，便于确认文件到底在哪一层。
+if [ "${TS12_INDEXES:-off}" = "on" ]; then
+    printf '%s\n' \
+      '<Directory /var/www/html>' \
+      '    Options +Indexes' \
+      '</Directory>' \
+      > /etc/apache2/conf-available/ts12-indexes.conf 2>/dev/null || true
+    a2enconf ts12-indexes >/dev/null 2>&1 || true
+fi
+
 # php 官方镜像的 docker-php-entrypoint 会处理 apache2-foreground。
 # 无参数时兜底启动 Apache，避免 compose 未传 CMD 导致容器空转退出。
 if [ "$#" -eq 0 ]; then

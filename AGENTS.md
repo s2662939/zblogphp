@@ -27,5 +27,6 @@
 - **首页优先级**：Apache 上游配置为 `DirectoryIndex disabled` + `DirectoryIndex index.php index.html` → 同目录 `index.php` 优先于 `index.html`；纯静态站不得在站点根放 `index.php`。
 - **站点根可写**：静态管理中心（STACentre）把 `.htaccess` 写到站点根（`$zbp->path . '.htaccess'`），且用 `@file_put_contents` 静默失败 → entrypoint 须 `chmod a+w /var/www/html` 并把已存在 `.htaccess` 置 `a+rw`。
 - **mod_rewrite 三件套**：`mod_rewrite` 模块 + `AllowOverride All` + `Options FollowSymLinks`，缺 `FollowSymLinks` 会 500（`Options FollowSymLinks is off which implies that RewriteRule directive is forbidden`）。
+- **静态站 403 Forbidden**：上游 `docker-php.conf` 带 `Options -Indexes` ＋ `DirectoryIndex index.php index.html` → web 根没有 index 文件即 403（非目录列表）。`index.html` 必须放站点挂载目录最外层；`TS12_INDEXES=on` 由 entrypoint 生成 `<Directory /var/www/html> Options +Indexes` 改为列目录（默认关闭）。
 - **构建/分发**：GHCR 为唯一分发渠道，`.github/workflows/docker-publish.yml` 自动构建推送，compose 直接 `image:` 拉取。GitHub 用户名/仓库名只需在 `.env` 的 `GHCR_IMAGE` 填一次（小写）。
 - **GHCR 拉取**：仓库与镜像包均已公开，群晖/飞牛 `docker compose up -d` 直接匿名拉取 `ghcr.io/s2662939/zblogphp:8.1`，无需 `docker login` / PAT。

@@ -209,5 +209,6 @@ docker compose up -d
 
 - **挂载目录权限（免 chown）**：容器启动时由 entrypoint 以 root 对挂载目录执行 `chmod`（整站 `a+rX`、`zb_users` 含 upload `a+rwX`），使 Apache worker（`www-data` uid 33）可读写任意属主的 NAS 文件，**群晖/飞牛都无需逐台 chown**，不会出现 `Permission denied`。注意 Apache 本身不能以 root 运行（会触发 AH00526 崩溃），因此 worker 保持 `www-data`，只靠启动时的 chmod 授权；compose 的 `user: "0:0"` 让容器进程为 root，是 chmod 生效的前提。建议仅在内网受信任环境使用，端口不直接暴露公网。
 - **首页优先级**：Apache 用 `index.php index.html`，同目录两者并存时 `index.php` 抢先；纯静态站别在站点根放 `index.php`。
+- **静态站 403 Forbidden**：web 根下没有 `index.html` 时，上游自带的 `Options -Indexes` 会让 Apache 直接回 403。把 `index.html` 放到站点挂载目录最外层；或加环境变量 `TS12_INDEXES=on` 改为列目录自查。
 - **日志**：`json-file` 驱动，单文件上限 10 MB、保留 3 个。
 - GitHub 规则：已设为 public 的包不可改回 private。
