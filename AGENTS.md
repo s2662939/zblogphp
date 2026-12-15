@@ -19,6 +19,7 @@
 
 ## 关键约定
 
+- **挂载目标路径必须唯一（铁律）**：同一容器内两条 volumes 的**容器内目标路径不能相同** —— Docker 是后者覆盖前者（不报错）。典型事故：`- "…/Css:/var/www/html"` 把整站顶掉 → 容器里 web 根变成 CSS 目录 → 无 index 文件 → Apache 403 Forbidden（上游 `docker-php.conf` 带 `Options -Indexes`）。共享资源一律挂子路径（如 `:/var/www/html/Css`）。定位：`docker exec <容器> ls -la /var/www/html`。
 - **双层挂载**：`volumes` 第一条挂整站到 `/var/www/html`，第二条把独立目录挂到 `/var/www/html/zb_users/upload`。Docker 按最长路径优先挂载，与书写顺序无关；内层内容遮蔽外层同路径。
 - **upload 历史文件**：内层挂载生效后，原整站里 `zb_users/upload` 的内容会被遮蔽。首次启动前必须把历史文件复制到 `UPLOAD_DIR`，否则附件 404。
 - **数据库连接**：镜像内无数据库。容器走 bridge，站点 `c_option.php` 的 `ZC_MYSQL_SERVER` 必须填群晖 IP `172.18.8.248`（不能用 `localhost` / `host.docker.internal`，飞牛上后者指向飞牛自身）。
