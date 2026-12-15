@@ -8,6 +8,13 @@ set -eu
 if [ -d /var/www/html ]; then
     # 目录加 x（可进入），文件加 r（可读）
     chmod -R a+rX /var/www/html 2>/dev/null || true
+    # 站点根目录需可写：Z-Blog 静态管理中心(STACentre)把 .htaccess 写到站点根，
+    # 根目录不可写时插件的「生成/删除 .htaccess」会静默失败。
+    chmod a+w /var/www/html 2>/dev/null || true
+    # 已存在的 .htaccess 允许覆盖（伪静态规则重写）
+    if [ -f /var/www/html/.htaccess ]; then
+        chmod a+rw /var/www/html/.htaccess 2>/dev/null || true
+    fi
 fi
 
 # zb_users 需可写：安装向导写 c_option.php、Z-Blog 缓存/日志。

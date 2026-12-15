@@ -2,7 +2,8 @@
 # 覆盖：Z-BlogPHP 1.7.5 / Lychee / phpMyAdmin 5.2.2
 # 镜像只提供运行时；站点代码、数据库配置、附件全部走挂载目录。
 # 不含数据库、不含 Python/requests（那是青龙容器的事）。
-FROM php:8.1-apache
+ARG PHP_VERSION=8.1
+FROM php:${PHP_VERSION}-apache
 
 ENV TZ=Asia/Shanghai \
     DEBIAN_FRONTEND=noninteractive
@@ -28,6 +29,7 @@ RUN set -eux; \
 # 2) Apache 允许 .htaccess —— Z-Blog 伪静态依赖
 RUN printf '%s\n' \
       '<Directory /var/www/html>' \
+      '    Options FollowSymLinks' \
       '    AllowOverride All' \
       '    Require all granted' \
       '</Directory>' \

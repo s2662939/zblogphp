@@ -17,6 +17,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,17 +41,19 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=8.1
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=tag
+            type=raw,value=${{ matrix.php }}
+            type=raw,value=latest,enable=${{ matrix.php == '8.1' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+            type=ref,event=tag,enable=${{ matrix.php == '8.2' }}
 
       - name: Build and push
         uses: docker/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
+          build-args: |
+            PHP_VERSION=${{ matrix.php }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=php${{ matrix.php }}
+          cache-to: type=gha,mode=max,scope=php${{ matrix.php }}

@@ -1,0 +1,140 @@
+# TS12 · PHP 多站点容器（群晖 Container Manager / 飞牛 通用）
+# 镜像：ghcr.io/s2662939/zblogphp:8.1（已公开，拉取免登录、免 PAT）
+#       需要 PHP 8.2 就把下面 image 行改成 ghcr.io/s2662939/zblogphp:8.2
+#       （Z-BlogPHP 1.7.3 起支持；镜像只提供 php+apache 运行时，不含站点代码）
+#
+# 用法：同一个镜像起多个容器，每个容器 = 一个独立站点。
+#       复制 services 下的一段，改四处即可：
+#         ① service 名（T01-Home / T02-Icons / T03-Photos / T04-Novel / T05-Game …）
+#         ② container_name（宿主机上显示的容器名，须全机唯一）
+#         ③ volumes 的两个宿主机目录
+#         ④ ports 的宿主机端口
+#       其余（镜像、user、TZ、日志、restart）由锚点统一给出，不必重复。
+#
+# 公共段用 YAML 锚点（x-php-web: &php-web）抽出来；每个 service 用
+# `<<: *php-web` 继承，只写自己差异的部分。加站点＝复制一段 + 改四处。
+#
+# 站点目录：/vol1/@team/【とDockerと】/T00-SamGe/<站点名>/Z-BlogPHP   ← 整站根目录
+# 附件目录：/vol1/@team/【とDockerと】/T00-SamGe/<站点名>/upload       ← zb_users/upload 独立挂载
+# 公共目录：/vol1/@team/【とDockerと】/T00-SamGe/T00-Common             ← 所有站共享同一份文件
+#
+# 公共目录说明：容器之间不共享文件系统，站点1 不会自动看到站点2 的目录。
+# 但把「同一个宿主机目录」同时挂给多个容器，各容器看到的就是同一份文件
+# （同一 inode），任一站改动其它站立即可见 —— 这就是公共目录。
+# 容器内路径固定为 /var/www/html/zb_users/common（程序里用绝对路径引用）；
+# 放在 zb_users 下是为了继承 entrypoint 的 a+rwX 授权，www-data 可读写。
+#
+# ⚠️ 目录和端口分开还不够，数据库也要一站一库（详见《多站点部署说明.md》）：
+#    镜像内无数据库，库配置在各站 zb_users/c_option.php；两站指同一库＝同一批
+#    zbp_* 表，内容互相覆盖。
+
+x-php-web: &php-web
+  image: ghcr.io/s2662939/zblogphp:8.1
+  pull_policy: always
+  restart: unless-stopped
+  # 容器进程以 root 运行：entrypoint 据此对挂载目录 chmod，
+  # 使 www-data(uid 33) 的 Apache 可读写；勿删，否则权限授权失效。
+  user: "0:0"
+  environment:
+    - TZ=Asia/Shanghai
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # ── 站点 1：主站 ─────────────────────────────────────────────
+  T01-Home:
+    <<: *php-web
+    container_name: T01-Home
+    volumes:
+      # ① 整站根目录（含 zb_users/c_option.php 等全部文件）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T01-Home/Z-BlogPHP:/var/www/html"
+      # ② 把 upload 重新指向独立目录：内层挂载覆盖①的同路径，两处内容互不影响
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T01-Home/upload:/var/www/html/zb_users/upload"
+      # ③ 公共目录：同一个宿主机目录挂给所有站点 → 各站看到同一份文件（改一处全站可见）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+    ports:
+      - "8081:80"
+
+  # ── 站点 2：图标站 ───────────────────────────────────────────
+  T02-Icons:
+    <<: *php-web
+    container_name: T02-Icons
+    volumes:
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T02-Icons/Z-BlogPHP:/var/www/html"
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T02-Icons/upload:/var/www/html/zb_users/upload"
+      # ③ 公共目录：同一个宿主机目录挂给所有站点 → 各站看到同一份文件（改一处全站可见）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+    ports:
+      - "8082:80"
+
+  # ── 站点 3：照片站 ───────────────────────────────────────────
+  # 附件目录沿用现役 T02-Photos 的 vol2 路径（照片库体量大，留在数据盘免迁移；
+  # 换路径前先把旧附件 cp -a 过去，否则全站图片 404）
+  # ⚠️ 本容器与现役 T02-Photos 共用同一个附件目录和同一个数据库：
+  #    迁移期间两个容器同库同写会互相覆盖，必须先 docker stop T02-Photos 再起本容器。
+  T03-Photos:
+    <<: *php-web
+    container_name: T03-Photos
+    volumes:
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T03-Photos/Z-BlogPHP:/var/www/html"
+      - "/vol2/1002/Photos/【とTA·B☆照⊙片☆と】:/var/www/html/zb_users/upload"
+      # ③ 公共目录：同一个宿主机目录挂给所有站点 → 各站看到同一份文件（改一处全站可见）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+    ports:
+      - "8083:80"
+
+  # ── 站点 4：小说站 ───────────────────────────────────────────
+  T04-Novel:
+    <<: *php-web
+    container_name: T04-Novel
+    volumes:
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T04-Novel/Z-BlogPHP:/var/www/html"
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T04-Novel/upload:/var/www/html/zb_users/upload"
+      # ③ 公共目录：同一个宿主机目录挂给所有站点 → 各站看到同一份文件（改一处全站可见）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+    ports:
+      - "8084:80"
+
+  # ── 站点 5：游戏站 ───────────────────────────────────────────
+  T05-Game:
+    <<: *php-web
+    container_name: T05-Game
+    volumes:
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T05-Game/Z-BlogPHP:/var/www/html"
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T05-Game/upload:/var/www/html/zb_users/upload"
+      # ③ 公共目录：同一个宿主机目录挂给所有站点 → 各站看到同一份文件（改一处全站可见）
+      - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+    ports:
+      - "8085:80"
+
+  # ── 站点 6：备用位（默认不启用）─────────────────────────────────
+  # 备用站：要用时取消本段注释，并先建好目录与独立数据库（见《多站点部署说明.md》）
+  # T06-Spare:
+  #   <<: *php-web
+  #   container_name: T06-Spare
+  #   volumes:
+  #   - "/vol1/@team/【とDockerと】/T00-SamGe/T06-Spare/Z-BlogPHP:/var/www/html"
+  #   - "/vol1/@team/【とDockerと】/T00-SamGe/T06-Spare/upload:/var/www/html/zb_users/upload"
+  #   - "/vol1/@team/【とDockerと】/T00-SamGe/T00-Common:/var/www/html/zb_users/common"
+  #   ports:
+  #   - "8086:80"
+
+# 端口说明：
+#   8080 = 现役 T02-Photos（独立项目，占用中）
+#   8081 = T01-Home   8082 = T02-Icons   8083 = T03-Photos
+#   8084 = T04-Novel  8085 = T05-Game   8086 = T06-Spare（备用位，默认注释）
+#   （T03-Photos 迁完并停掉旧 T02-Photos 后，可改回 8080）
+#
+# 换台机器部署 / 路径不固定时：改用变量化写法 —— 把各段换成
+#   volumes:
+#     - "${T01_HOME_SITE_DIR}:/var/www/html"
+#     - "${T01_HOME_UPLOAD_DIR}:/var/www/html/zb_users/upload"
+#   ports:
+#     - "${T01_HOME_WEB_PORT}:80"
+# 并在同目录放 .env 填对应变量（公共段与 service 结构不变）。
+#
+# 不写 networks：走默认 bridge，容器访问群晖 MariaDB 用 172.18.8.248（容器内
+# localhost 指向容器自身；host.docker.internal 在飞牛上指向飞牛自身，都不能用）。
