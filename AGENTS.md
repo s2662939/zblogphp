@@ -19,6 +19,6 @@
 - **双层挂载**：`volumes` 第一条挂整站到 `/var/www/html`，第二条把独立目录挂到 `/var/www/html/zb_users/upload`。Docker 按最长路径优先挂载，与书写顺序无关；内层内容遮蔽外层同路径。
 - **upload 历史文件**：内层挂载生效后，原整站里 `zb_users/upload` 的内容会被遮蔽。首次启动前必须把历史文件复制到 `UPLOAD_DIR`，否则附件 404。
 - **数据库连接**：镜像内无数据库。容器走 bridge，站点 `c_option.php` 的 `ZC_MYSQL_SERVER` 必须填群晖 IP `172.18.8.248`（不能用 `localhost` / `host.docker.internal`，飞牛上后者指向飞牛自身）。
-- **PUID/PGID**：`php:apache` 官方镜像不认这两个变量，用目录属主匹配容器 `www-data`（uid 33）或加 `user: "UID:GID"`。
+- **挂载目录权限（免 chown）**：`Dockerfile` 已把 Apache worker 的 `APACHE_RUN_USER/GROUP` 改为 `root`（追加到 `/etc/apache2/envvars` 末尾覆盖），compose 再加 `user: "0:0"` 让容器进程也是 root。两者配合可读写任意属主的 NAS 挂载目录，群晖/飞牛都不必逐台 chown。安全性权衡：容器内是 root，但仅用于内网受信任站点的运行时，端口不直接暴露公网。
 - **构建/分发**：GHCR 为唯一分发渠道，`.github/workflows/docker-publish.yml` 自动构建推送，compose 直接 `image:` 拉取。GitHub 用户名/仓库名只需在 `.env` 的 `GHCR_IMAGE` 填一次（小写）。
 - **GHCR 拉取**：仓库与镜像包均已公开，群晖/飞牛 `docker compose up -d` 直接匿名拉取 `ghcr.io/s2662939/zblogphp:8.1`，无需 `docker login` / PAT。

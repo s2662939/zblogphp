@@ -103,6 +103,6 @@ docker compose up -d
 
 ## 注意
 
-- **PUID/PGID**：`php:apache` 官方镜像不识别这两个变量。若上传/写入报权限错误，让 `SITE_DIR`、`UPLOAD_DIR` 的属主匹配容器内 `www-data`（uid 33），或在 compose 里加 `user: "UID:GID"`。
+- **挂载目录权限（免 chown）**：镜像已把 Apache worker 的运行用户改为 `root`，compose 默认带 `user: "0:0"`。两者配合可直接读写任意属主的 NAS 挂载目录，**群晖/飞牛都无需逐台 chown**，也不会再出现 `Failed opening required '/var/www/html/index.php' ... Permission denied`。代价是容器内进程为 root，因此仅建议在**内网受信任**环境使用，不要把端口直接暴露公网。
 - **日志**：`json-file` 驱动，单文件上限 10 MB、保留 3 个。
 - GitHub 规则：已设为 public 的包不可改回 private。
