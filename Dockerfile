@@ -44,13 +44,12 @@ RUN printf '%s\n' \
       'opcache.enable=1' \
       > /usr/local/etc/php/conf.d/zz-ts12.ini
 
-# 4) Apache worker 以 root 运行 —— NAS 挂载目录免逐台 chown
-#    默认 www-data(uid 33) 读不到群晖/飞牛上属主非 33 的挂载文件（Permission denied）。
-#    改 root 后，任何宿主机挂载目录都能读写，无需在每台机器上 chown；
-#    compose 的 user: "0:0" 只影响容器进程，Apache 会重新 drop 到 envvars 指定的用户，
-#    因此必须在此处改 envvars 才真正生效。
-RUN printf '\nexport APACHE_RUN_USER=root\nexport APACHE_RUN_GROUP=root\n' \
-      >> /etc/apache2/envvars \
-    && tail -n 4 /etc/apache2/envvars
+# 4) 启动时补齐挂载目录权限 —— NAS 挂载目录免逐台 chown
+#    Apache 不能以 root 运行（会触发 AH00526 并崩溃）；worker 仍为 www-data(uid 33)。
+#    改为由 entrypoint 在容器启动时以 root 对挂载目录 chmod，让 uid 33 可读写。
+#    容器需以 root 启动（compose 的 user: "0:0"），chmod 才对非属主文件生效。
+COPY ts12-entrypoint.sh /usr/local/bin/ts12-entrypoint.sh
+RUN chmod +x /usr/local/bin/ts12-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/ts12-entrypoint.sh"]
 
 EXPOSE 80

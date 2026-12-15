@@ -103,6 +103,6 @@ docker compose up -d
 
 ## 注意
 
-- **挂载目录权限（免 chown）**：镜像已把 Apache worker 的运行用户改为 `root`，compose 默认带 `user: "0:0"`。两者配合可直接读写任意属主的 NAS 挂载目录，**群晖/飞牛都无需逐台 chown**，也不会再出现 `Failed opening required '/var/www/html/index.php' ... Permission denied`。代价是容器内进程为 root，因此仅建议在**内网受信任**环境使用，不要把端口直接暴露公网。
+- **挂载目录权限（免 chown）**：容器启动时由 entrypoint 以 root 对挂载目录执行 `chmod`（整站 `a+rX`、`zb_users` 含 upload `a+rwX`），使 Apache worker（`www-data` uid 33）可读写任意属主的 NAS 文件，**群晖/飞牛都无需逐台 chown**，不会出现 `Permission denied`。注意 Apache 本身不能以 root 运行（会触发 AH00526 崩溃），因此 worker 保持 `www-data`，只靠启动时的 chmod 授权；compose 的 `user: "0:0"` 让容器进程为 root，是 chmod 生效的前提。建议仅在内网受信任环境使用，端口不直接暴露公网。
 - **日志**：`json-file` 驱动，单文件上限 10 MB、保留 3 个。
 - GitHub 规则：已设为 public 的包不可改回 private。

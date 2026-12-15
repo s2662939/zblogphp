@@ -7,8 +7,8 @@ services:
     image: ${GHCR_IMAGE:-ghcr.io/s2662939/zblogphp:8.1}
     container_name: ts12-php-web
     restart: unless-stopped
-    # 容器进程以 root 运行；镜像内已把 Apache worker 也设为 root，
-    # 两者配合可读写任意属主的挂载目录，无需在各宿主机 chown。
+    # 容器进程以 root 运行：entrypoint 据此对挂载目录 chmod，
+    # 使 www-data(uid 33) 的 Apache 可读写；勿删，否则权限授权失效。
     user: "0:0"
     environment:
       - TZ=Asia/Shanghai
