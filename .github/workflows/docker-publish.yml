@@ -52,18 +52,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Make GHCR package public
+      - name: Diagnose and make GHCR package public
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          for ep in "/users/$OWNER/packages/container/zblogphp" "/user/packages/container/zblogphp" "/orgs/$OWNER/packages/container/zblogphp"; do
+          echo "=== packages visible to GITHUB_TOKEN ==="
+          gh api "/user/packages?package_type=container" || echo "(list failed)"
+          echo "=== try encoded package names ==="
+          for name in "zblogphp" "s2662939%2Fzblogphp"; do
+            ep="/users/$OWNER/packages/container/$name"
             echo ">>> PATCH $ep"
             if gh api --method PATCH "$ep" -f visibility=public 2>&1; then
-              echo ">>> SUCCESS: $ep"
-              exit 0
-            else
-              echo ">>> failed: $ep"
+              echo ">>> SUCCESS: $ep"; exit 0
+            fi
+            ep2="/user/packages/container/$name"
+            echo ">>> PATCH $ep2"
+            if gh api --method PATCH "$ep2" -f visibility=public 2>&1; then
+              echo ">>> SUCCESS: $ep2"; exit 0
             fi
           done
-          echo ">>> all endpoints failed; package visibility unchanged"
+          echo ">>> all failed"
